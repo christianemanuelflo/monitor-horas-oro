@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0d0d0f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Oro Kalshi">
+<title>Monitor Oro Kalshi 15m</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-512.png">
+<link rel="apple-touch-icon" href="icon-512.png">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0d0d0f; color: #f2f2f0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    max-width: 560px; margin: 0 auto; padding: 16px 14px 32px;
+  }
+  header { text-align: center; margin-bottom: 14px; }
+  h1 { font-size: 22px; color: #d4af37; margin-bottom: 6px; }
+  #clock { font-size: 30px; font-weight: 700; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+  .meta { margin-top: 6px; font-size: 13px; color: #9a9aa0; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; align-items: center; }
+  .pill { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; background: #1d3a24; color: #7be495; }
+  .pill.off { background: #3a1d1d; color: #ff8a8a; }
+  .card { background: #17181c; border: 1px solid #26272c; border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+  h2 { font-size: 16px; margin-bottom: 10px; color: #e8e8e6; }
+  .wrow { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-bottom: 1px solid #232428; font-size: 15px; }
+  .wrow:last-child { border-bottom: none; }
+  .wtime { width: 52px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .chip { flex: 1; text-align: center; padding: 5px 6px; border-radius: 8px; font-weight: 700; font-size: 14px; }
+  .chip.yes { background: #14532d; color: #7be495; }
+  .chip.no { background: #5b1a1a; color: #ff9a9a; }
+  .chip.wait { background: #26272c; color: #9a9aa0; font-weight: 500; }
+  .dist { width: 74px; text-align: right; color: #c9c9c4; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .verdict { border-radius: 14px; padding: 16px; margin-bottom: 14px; text-align: center; border: 2px solid #26272c; background: #17181c; }
+  .verdict .big { font-size: 21px; font-weight: 800; margin-bottom: 8px; }
+  .verdict .plain { font-size: 15px; line-height: 1.45; color: #e8e8e6; }
+  .verdict .outcome { margin-top: 10px; font-size: 14px; font-weight: 700; }
+  .verdict.senal { border-color: #d4af37; background: #211c08; }
+  .verdict.senal .big { color: #d4af37; }
+  .verdict.bloqueada { border-color: #b45309; }
+  .verdict.bloqueada .big { color: #f59e0b; }
+  .verdict.sin-senal .big, .verdict.esperando .big { color: #9a9aa0; }
+  .verdict.sin-mercado { border-color: #7f1d1d; }
+  .verdict.sin-mercado .big { color: #ff8a8a; }
+  .verdict.sin-conexion { border-color: #7f1d1d; }
+  .verdict.sin-conexion .big { color: #ff8a8a; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .stat { background: #101114; border: 1px solid #26272c; border-radius: 10px; padding: 8px 4px; text-align: center; }
+  .stat b { display: block; font-size: 20px; color: #d4af37; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 11px; color: #9a9aa0; }
+  .hrow { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-bottom: 1px solid #232428; font-size: 14px; }
+  .hrow:last-child { border-bottom: none; }
+  .htime { width: 108px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .dots { display: flex; gap: 6px; }
+  .dot { width: 16px; height: 16px; border-radius: 50%; display: inline-block; }
+  .dot.yes { background: #2ecc71; }
+  .dot.no { background: #e74c3c; }
+  .dot.none { background: #33343a; color: #9a9aa0; font-size: 12px; text-align: center; line-height: 16px; }
+  .hout { flex: 1; text-align: right; color: #c9c9c4; }
+  .hout.win { color: #7be495; font-weight: 700; }
+  .hout.loss { color: #ff9a9a; font-weight: 700; }
+  .hout.blocked { color: #f59e0b; font-weight: 700; }
+  #refreshBtn {
+    display: block; width: 100%; padding: 13px; font-size: 16px; font-weight: 700;
+    background: #d4af37; color: #141414; border: none; border-radius: 12px; cursor: pointer;
+  }
+  #refreshBtn:active { opacity: 0.8; }
+  footer { margin-top: 16px; font-size: 12px; line-height: 1.5; color: #8a8a90; text-align: center; }
+  footer p { margin-bottom: 6px; }
+  .loading { text-align: center; color: #9a9aa0; padding: 10px 0; font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🟨 Monitor Oro Kalshi 15m</h1>
+  <div id="clock">--:--:--</div>
+  <div class="meta">
+    <span id="pill" class="pill">Conectando…</span>
+    <span id="updated">Última actualización: —</span>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <h2 id="blockTitle">Bloque —</h2>
+    <div id="windows"><div class="loading">Cargando ventanas…</div></div>
+  </section>
+
+  <section id="verdict" class="verdict esperando">
+    <div class="big">Cargando…</div>
+    <div class="plain">Leyendo los cierres de Kalshi.</div>
+  </section>
+
+  <section class="card">
+    <h2>Últimos 10 bloques</h2>
+    <div id="stats" class="stats"></div>
+    <div id="history"><div class="loading">Cargando historial…</div></div>
+  </section>
+
+  <button id="refreshBtn" type="button">↻ Actualizar</button>
+</main>
+
+<footer>
+  <p>Los resultados se leen del cierre de cada ventana (Kalshi marca el resultado minutos después del cierre). Si Kalshi no lista una ventana, se muestra "sin mercado".</p>
+  <p>Señal informativa; no garantiza resultados. Probar en papel antes de usar dinero real.</p>
+</footer>
+
+<script>
+'use strict';
+
+// ---------- Config ----------
+var API_BASE = 'https://api.elections.kalshi.com/trade-api/v2/markets';
+var DISTANCE_LIMIT = 10; // $10: si alguna de las 2 primeras cierra a >= $10 del strike, señal bloqueada
+var BRIDGES = [
+  { name: 'corsproxy',  url: function (u) { return 'https://corsproxy.link/?url=' + encodeURIComponent(u); } },
+  { name: 'allorigins', url: function (u) { return 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u); } },
+  { name: 'codetabs',   url: function (u) { return 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u); } }
+];
+var REFRESH_MS = 60000;
+
+// ---------- Estado ----------
+var lastBridge = null;
+var lastHistoryBlocks = [];
+
+// ---------- Formato de hora (Los Ángeles) ----------
+function fmtTimeLA(date) {
+  return new Intl.DateTimeFormat('es-MX', {
+    timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit',
+    hour12: false, hourCycle: 'h23'
+  }).format(date);
+}
+function fmtClockLA(date) {
+  return new Intl.DateTimeFormat('es-MX', {
+    timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit',
+    second: '2-digit', hour12: false, hourCycle: 'h23'
+  }).format(date);
+}
+
+// ---------- Ticker de Kalshi para una ventana ----------
+// La ventana que cierra a las T (UTC) tiene ticker con la hora de cierre en
+// hora del Este (America/New_York). Ej: cierre 15:45 PST 30 nov 2026 = 18:45 EST
+// -> KXGOLD15M-26NOV301845-45
+function tickerForClose(date) {
+  var parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', year: '2-digit', month: 'short',
+    day: '2-digit', hour: '2-digit', minute: '2-digit',
+    hour12: false, hourCycle: 'h23'
+  }).formatToParts(date);
+  function v(type) {
+    var p = null;
+    for (var i = 0; i < parts.length; i++) { if (parts[i].type === type) { p = parts[i]; break; } }
+    return p ? p.value : '';
+  }
+  var mon = v('month').toUpperCase().replace('.', '');
+  return 'KXGOLD15M-' + v('year') + mon + v('day') + v('hour') + v('minute') + '-' + v('minute');
+}
+
+// ---------- Bloques ----------
+// Un bloque empieza a las :45; sus ventanas cierran a las :00, :15, :30 y :45.
+function blockStartForClose(close) {
+  var d = new Date(close);
+  d.setMinutes(0, 0, 0);
+  return new Date(d.getTime() - 15 * 60000);
+}
+function currentBlockStart(now) {
+  var d = new Date(now);
+  d.setMinutes(0, 0, 0);
+  return new Date(d.getTime() - 15 * 60000);
+}
+function blockWindowCloses(start) {
+  return [15, 30, 45, 60].map(function (m) { return new Date(start.getTime() + m * 60000); });
+}
+function blockLabel(start) {
+  return fmtTimeLA(start) + '–' + fmtTimeLA(new Date(start.getTime() + 60 * 60000));
+}
+
+// ---------- Fetch por puente (Kalshi bloquea fetch directo: 403 por Origin) ----------
+function fetchWithTimeout(url, ms) {
+  var ctrl = new AbortController();
+  var timer = setTimeout(function () { ctrl.abort(); }, ms);
+  return fetch(url, { signal: ctrl.signal }).then(function (r) {
+    clearTimeout(timer);
+    return r;
+  }).catch(function (e) {
+    clearTimeout(timer);
+    throw e;
+  });
+}
+
+function fetchJsonViaBridges(url) {
+  var chain = Promise.resolve(null);
+  BRIDGES.forEach(function (b) {
+    chain = chain.then(function (done) {
+      if (done) { return done; }
+      return fetchWithTimeout(b.url(url), 12000).then(function (r) {
+        if (!r.ok) { return null; }
+        return r.json().then(function (j) { return { data: j, bridge: b.name }; });
+      }).catch(function () { return null; });
+    });
+  });
+  return chain.then(function (done) {
+    return done || { data: null, bridge: null };
+  });
+}
+
+// ---------- Ventana del bloque actual: lectura directa por ticker ----------
+// El resultado está disponible minutos después del cierre (status determined /
+// finalized / settled). Si el ticker no existe, Kalshi devuelve
+// {"error":{"code":"not_found"}}: esa ventana nunca se listó -> "sin mercado".
+function fetchWindow(closeDate) {
+  var url = API_BASE + '/' + tickerForClose(closeDate);
+  return fetchJsonViaBridges(url).then(function (res) {
+    var base = { close: closeDate, state: 'error', dist: null, bridge: res.bridge };
+    if (!res.data) { return base; }
+    if (res.data.error) { return { close: closeDate, state: 'sin-mercado', dist: null, bridge: res.bridge }; }
+    var m = res.data.market || {};
+    var result = String(m.result || '').toLowerCase();
+    var exp = parseFloat(m.expiration_value);
+    var strike = parseFloat(m.floor_strike);
+    var dist = (!isNaN(exp) && !isNaN(strike)) ? Math.abs(exp - strike) : null;
+    if (result === 'yes' || result === 'no') {
+      return { close: closeDate, state: result, dist: dist, bridge: res.bridge };
+    }
+    return { close: closeDate, state: 'esperando', dist: dist, bridge: res.bridge };
+  });
+}
+
+// ---------- Veredicto del bloque actual ----------
+function verdictFor(windows) {
+  var w1 = windows[0], w2 = windows[1], w3 = windows[2], w4 = windows[3];
+  var t3 = fmtTimeLA(w3.close), t4 = fmtTimeLA(w4.close);
+
+  if (w1.state === 'error' && w2.state === 'error') {
+    return { kind: 'sin-conexion', big: 'SIN CONEXIÓN', plain: 'No se pudo leer Kalshi con ningún puente. Se reintenta solo cada minuto.' };
+  }
+  if (w1.state === 'sin-mercado' || w2.state === 'sin-mercado') {
+    var missing = w1.state === 'sin-mercado' ? fmtTimeLA(w1.close) : fmtTimeLA(w2.close);
+    return { kind: 'sin-mercado', big: 'SIN MERCADO', plain: 'Kalshi no listó la ventana que cierra a las ' + missing + '. No se puede evaluar este bloque.' };
+  }
+  if (w1.state === 'esperando' || w2.state === 'esperando' || w1.state === 'error' || w2.state === 'error') {
+    var pending = w1.state === 'yes' || w1.state === 'no' ? fmtTimeLA(w2.close) : fmtTimeLA(w1.close);
+    return { kind: 'esperando', big: 'ESPERANDO CIERRE', plain: 'Falta el resultado de la ventana que cierra a las ' + pending + '. Se actualiza solo cada minuto.' };
+  }
+  if (w1.state !== w2.state) {
+    var d1 = w1.state === 'yes' ? 'alcista' : 'bajista';
+    var d2 = w2.state === 'yes' ? 'alcista' : 'bajista';
+    return { kind: 'sin-senal', big: 'SIN SEÑAL', plain: 'Las 2 primeras fueron distintas: la primera ' + d1 + ' y la segunda ' + d2 + '. No hay entrada en este bloque.' };
+  }
+  // Las 2 primeras repiten: revisar distancia
+  var dir = w1.state; // 'yes' = alcista, 'no' = bajista
+  var dirWord = dir === 'yes' ? 'alcistas' : 'bajistas';
+  var contraWord = dir === 'yes' ? 'bajista' : 'alcista';
+  var d1s = w1.dist !== null ? w1.dist.toFixed(2) : '—';
+  var d2s = w2.dist !== null ? w2.dist.toFixed(2) : '—';
+  if ((w1.dist !== null && w1.dist >= DISTANCE_LIMIT) || (w2.dist !== null && w2.dist >= DISTANCE_LIMIT)) {
+    return { kind: 'bloqueada', big: 'BLOQUEADA POR DISTANCIA',
+      plain: 'Las 2 primeras cerraron ' + dirWord + ', pero una cerró lejos del strike ($' + d1s + ' y $' + d2s + '). Con ≥ $10 no se entra.' };
+  }
+  var v = { kind: 'senal', big: 'SEÑAL: EN CONTRA ' + contraWord.toUpperCase(),
+    plain: 'Las 2 primeras cerraron ' + dirWord + '. La señal es en contra ' + contraWord + ' en la ventana que cierra a las ' + t3 + '. Si no se da, martingala en la de las ' + t4 + '.' };
+  // Resultado parcial si la 3ª (o la 4ª) ya cerró
+  if (w3.state === 'yes' || w3.state === 'no') {
+    if (w3.state !== dir) {
+      v.outcome = 'La ventana de las ' + t3 + ' ya cerró en contra: ganó la 1ª entrada.';
+    } else if (w4.state === 'yes' || w4.state === 'no') {
+      v.outcome = w4.state !== dir
+        ? 'La 3ª no fue en contra, pero la 4ª sí: ganó la martingala.'
+        : 'La 3ª no fue en contra y la 4ª tampoco: se perdieron las 2.';
+    } else {
+      v.outcome = 'La 3ª no fue en contra. Queda la martingala en la ventana de las ' + t4 + '.';
+    }
+  }
+  return v;
+}
+
+// ---------- Render del bloque actual ----------
+function renderCurrent(start, windows) {
+  document.getElementById('blockTitle').textContent = 'Bloque ' + blockLabel(start);
+  var html = '';
+  windows.forEach(function (w) {
+    var chip, chipClass;
+    if (w.state === 'yes') { chip = 'ALCISTA'; chipClass = 'yes'; }
+    else if (w.state === 'no') { chip = 'BAJISTA'; chipClass = 'no'; }
+    else if (w.state === 'sin-mercado') { chip = 'Sin mercado'; chipClass = 'wait'; }
+    else { chip = 'Esperando…'; chipClass = 'wait'; }
+    var dist = w.dist !== null ? '$' + w.dist.toFixed(2) : '—';
+    html += '<div class="wrow"><span class="wtime">' + fmtTimeLA(w.close) + '</span>' +
+      '<span class="chip ' + chipClass + '">' + chip + '</span>' +
+      '<span class="dist">' + dist + '</span></div>';
+  });
+  document.getElementById('windows').innerHTML = html;
+
+  var v = verdictFor(windows);
+  var box = document.getElementById('verdict');
+  box.className = 'verdict ' + v.kind;
+  box.innerHTML = '<div class="big">' + v.big + '</div><div class="plain">' + v.plain + '</div>' +
+    (v.outcome ? '<div class="outcome">' + v.outcome + '</div>' : '');
+}
+
+// ---------- Historial: lista de liquidadas, agrupadas por bloque ----------
+function fetchHistory() {
+  var url = API_BASE + '?series_ticker=KXGOLD15M&status=settled&limit=50';
+  return fetchJsonViaBridges(url).then(function (res) {
+    if (!res.data || !Array.isArray(res.data.markets)) { return null; }
+    var groups = {};
+    res.data.markets.forEach(function (m) {
+      if (!m.close_time) { return; }
+      var close = new Date(m.close_time);
+      var bs = blockStartForClose(close).getTime();
+      if (!groups[bs]) { groups[bs] = { start: new Date(bs), windows: {} }; }
+      var idx = Math.round((close.getTime() - bs) / 60000 / 15) - 1; // 15->0, 30->1, 45->2, 60->3
+      if (idx < 0 || idx > 3) { return; }
+      var result = String(m.result || '').toLowerCase();
+      var exp = parseFloat(m.expiration_value);
+      var strike = parseFloat(m.floor_strike);
+      groups[bs].windows[idx] = {
+        result: (result === 'yes' || result === 'no') ? result : null,
+        dist: (!isNaN(exp) && !isNaN(strike)) ? Math.abs(exp - strike) : null
+      };
+    });
+    var blocks = Object.keys(groups).map(function (k) { return groups[k]; });
+    blocks.sort(function (a, b) { return b.start - a.start; });
+    return blocks;
+  });
+}
+
+function blockOutcome(b) {
+  var w = b.windows;
+  var w1 = w[0], w2 = w[1];
+  if (!w1 || !w1.result || !w2 || !w2.result) { return { text: 'Sin datos', cls: '' }; }
+  if (w1.result !== w2.result) { return { text: 'Sin señal', cls: '' }; }
+  if ((w1.dist !== null && w1.dist >= DISTANCE_LIMIT) || (w2.dist !== null && w2.dist >= DISTANCE_LIMIT)) {
+    return { text: 'Bloqueada por distancia', cls: 'blocked' };
+  }
+  var dir = w1.result;
+  var w3 = w[2], w4 = w[3];
+  if (w3 && w3.result) {
+    if (w3.result !== dir) { return { text: 'Ganó 1ª entrada', cls: 'win' }; }
+    if (w4 && w4.result) {
+      if (w4.result !== dir) { return { text: 'Ganó martingala', cls: 'win' }; }
+      return { text: 'Perdió las 2', cls: 'loss' };
+    }
+    return { text: 'Esperando 4ª…', cls: '' };
+  }
+  return { text: 'Esperando 3ª…', cls: '' };
+}
+
+function computeStats(blocks) {
+  var s = { alertas: 0, primera: 0, martingala: 0, perdidas: 0, bloqueadas: 0, sinMercado: 0 };
+  var now = Date.now();
+  blocks.forEach(function (b) {
+    var w = b.windows;
+    var w1 = w[0], w2 = w[1];
+    if (!w1 || !w2) {
+      // Sin mercado: solo se cuenta si el bloque terminó hace más de 3 horas
+      // (la lista de liquidadas tarda horas; antes de eso es solo retraso).
+      if (b.start.getTime() + 60 * 60000 < now - 3 * 3600 * 1000) { s.sinMercado++; }
+      return;
+    }
+    if (!w1.result || !w2.result) { return; }
+    if (w1.result !== w2.result) { return; }
+    if ((w1.dist !== null && w1.dist >= DISTANCE_LIMIT) || (w2.dist !== null && w2.dist >= DISTANCE_LIMIT)) {
+      s.bloqueadas++;
+      return;
+    }
+    s.alertas++;
+    var dir = w1.result;
+    var w3 = w[2], w4 = w[3];
+    if (w3 && w3.result) {
+      if (w3.result !== dir) { s.primera++; }
+      else if (w4 && w4.result) {
+        if (w4.result !== dir) { s.martingala++; }
+        else { s.perdidas++; }
+      }
+    }
+  });
+  return s;
+}
+
+function renderHistory(blocks) {
+  lastHistoryBlocks = blocks;
+  var shown = blocks.slice(0, 10);
+  var stats = computeStats(shown);
+  var statsHtml =
+    statHtml(stats.alertas, 'Alertas') +
+    statHtml(stats.primera, 'Ganadas 1ª') +
+    statHtml(stats.martingala, 'Ganadas martingala') +
+    statHtml(stats.perdidas, 'Perdidas') +
+    statHtml(stats.bloqueadas, 'Bloqueadas dist.') +
+    statHtml(stats.sinMercado, 'Sin mercado');
+  document.getElementById('stats').innerHTML = statsHtml;
+
+  if (!shown.length) {
+    document.getElementById('history').innerHTML = '<div class="loading">Sin historial todavía.</div>';
+    return;
+  }
+  var html = '';
+  shown.forEach(function (b) {
+    var dots = '';
+    for (var i = 0; i < 4; i++) {
+      var w = b.windows[i];
+      if (w && w.result === 'yes') { dots += '<span class="dot yes"></span>'; }
+      else if (w && w.result === 'no') { dots += '<span class="dot no"></span>'; }
+      else { dots += '<span class="dot none">·</span>'; }
+    }
+    var o = blockOutcome(b);
+    html += '<div class="hrow"><span class="htime">' + blockLabel(b.start) + '</span>' +
+      '<span class="dots">' + dots + '</span>' +
+      '<span class="hout ' + o.cls + '">' + o.text + '</span></div>';
+  });
+  document.getElementById('history').innerHTML = html;
+}
+
+function statHtml(n, label) {
+  return '<div class="stat"><b>' + n + '</b><span>' + label + '</span></div>';
+}
+
+// ---------- Píldora de conexión ----------
+function updatePill() {
+  var pill = document.getElementById('pill');
+  if (lastBridge) {
+    pill.className = 'pill';
+    pill.textContent = '● Conectado vía ' + lastBridge;
+  } else {
+    pill.className = 'pill off';
+    pill.textContent = 'SIN CONEXIÓN — reintentando';
+  }
+}
+
+// ---------- Refresco ----------
+function refresh() {
+  var start = currentBlockStart(new Date());
+  var closes = blockWindowCloses(start);
+  Promise.all(closes.map(fetchWindow)).then(function (windows) {
+    var bridge = null;
+    windows.forEach(function (w) { if (!bridge && w.bridge) { bridge = w.bridge; } });
+    if (bridge) { lastBridge = bridge; }
+    renderCurrent(start, windows);
+    document.getElementById('updated').textContent = 'Última actualización: ' + fmtClockLA(new Date());
+    updatePill();
+  });
+  fetchHistory().then(function (blocks) {
+    if (blocks) { renderHistory(blocks); }
+  });
+}
+
+// ---------- Reloj en vivo ----------
+function tickClock() {
+  document.getElementById('clock').textContent = fmtClockLA(new Date());
+}
+
+// ---------- Inicio ----------
+document.getElementById('refreshBtn').addEventListener('click', refresh);
+tickClock();
+setInterval(tickClock, 1000);
+refresh();
+setInterval(refresh, REFRESH_MS);
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').catch(function () { /* sin SW, la página igual funciona */ });
+  });
+}
+</script>
+</body>
+</html>
