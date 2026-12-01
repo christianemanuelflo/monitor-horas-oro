@@ -159,16 +159,20 @@ function tickerForClose(date) {
 }
 
 // ---------- Bloques ----------
-// Un bloque empieza a las :45; sus ventanas cierran a las :00, :15, :30 y :45.
+// Un bloque empieza a las :00; sus ventanas cierran a las :15, :30, :45 y :00.
 function blockStartForClose(close) {
   var d = new Date(close);
+  var m = d.getMinutes();
   d.setMinutes(0, 0, 0);
-  return new Date(d.getTime() - 15 * 60000);
+  // La ventana que cierra a las :00 pertenece al bloque que empezó a las :00
+  // de la hora anterior (es su 4ª ventana).
+  if (m === 0) { return new Date(d.getTime() - 60 * 60000); }
+  return d;
 }
 function currentBlockStart(now) {
   var d = new Date(now);
   d.setMinutes(0, 0, 0);
-  return new Date(d.getTime() - 15 * 60000);
+  return d;
 }
 function blockWindowCloses(start) {
   return [15, 30, 45, 60].map(function (m) { return new Date(start.getTime() + m * 60000); });

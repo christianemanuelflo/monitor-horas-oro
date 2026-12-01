@@ -1,7 +1,7 @@
 // Service worker — Monitor Oro Kalshi 15m
 // App shell en caché; las llamadas a la API de Kalshi (vía puentes) siempre van
 // a la red, nunca se sirve dato viejo de la API desde caché.
-var CACHE = 'oro-kalshi-v1';
+var CACHE = 'oro-kalshi-v2'; // v2: bloques :00 (antes :45)
 var SHELL = ['index.html', 'manifest.json', 'icon-512.png'];
 
 self.addEventListener('install', function (e) {
