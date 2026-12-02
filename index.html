@@ -68,6 +68,12 @@
     background: #d4af37; color: #141414; border: none; border-radius: 12px; cursor: pointer;
   }
   #refreshBtn:active { opacity: 0.8; }
+  #soundBtn {
+    display: block; width: 100%; padding: 12px; margin-bottom: 10px; font-size: 15px; font-weight: 700;
+    background: #26272c; color: #f2f2f0; border: 1px solid #3a3b41; border-radius: 12px; cursor: pointer;
+  }
+  #soundBtn:active { opacity: 0.8; }
+  #soundBtn.on { background: #211c08; border-color: #d4af37; color: #d4af37; }
   footer { margin-top: 16px; font-size: 12px; line-height: 1.5; color: #8a8a90; text-align: center; }
   footer p { margin-bottom: 6px; }
   .loading { text-align: center; color: #9a9aa0; padding: 10px 0; font-size: 14px; }
@@ -100,10 +106,12 @@
     <div id="history"><div class="loading">Cargando historial…</div></div>
   </section>
 
+  <button id="soundBtn" type="button">🔔 Sonido: apagado — toca para activar</button>
   <button id="refreshBtn" type="button">↻ Actualizar</button>
 </main>
 
 <footer>
+  <p>Sonido: toca el botón 🔔 para activarlo. Suena solo con la página abierta y el teléfono fuera de silencio; con la página cerrada, la señal te llega por el chat.</p>
   <p>Los resultados se leen del cierre de cada ventana (Kalshi marca el resultado minutos después del cierre). Si Kalshi no lista una ventana, se muestra "sin mercado".</p>
   <p>Señal informativa; no garantiza resultados. Probar en papel antes de usar dinero real.</p>
 </footer>
@@ -124,6 +132,70 @@ var REFRESH_MS = 60000;
 // ---------- Estado ----------
 var lastBridge = null;
 var lastHistoryBlocks = [];
+
+// ---------- Sonido ----------
+// iOS solo deja sonar audio después de que el usuario toca la pantalla, por
+// eso el sonido se activa con el botón (ese toque desbloquea el audio) y se
+// guarda la preferencia. Con la página cerrada no suena: ahí avisa el chat.
+var audioCtx = null;
+var soundUnlocked = false;
+var soundOn = false;
+try { soundOn = localStorage.getItem('oro-sound') === 'on'; } catch (e) { soundOn = false; }
+var lastSignalKey = null;
+var firstRefreshDone = false;
+
+function ensureAudio() {
+  try {
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) { return false; }
+      audioCtx = new AC();
+    }
+    if (audioCtx.state === 'suspended') { audioCtx.resume(); }
+    soundUnlocked = true;
+    return true;
+  } catch (e) { return false; }
+}
+
+function beep(times, freq) {
+  if (!soundOn || !soundUnlocked || !audioCtx) { return; }
+  try {
+    var t0 = audioCtx.currentTime + 0.05;
+    for (var i = 0; i < times; i++) {
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq || 880;
+      var start = t0 + i * 0.25;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.4, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.18);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(start);
+      osc.stop(start + 0.2);
+    }
+  } catch (e) { /* sin audio */ }
+}
+
+function updateSoundBtn() {
+  var b = document.getElementById('soundBtn');
+  if (soundOn) {
+    b.classList.add('on');
+    b.textContent = '🔔 Sonido: activado — toca para apagar';
+  } else {
+    b.classList.remove('on');
+    b.textContent = '🔔 Sonido: apagado — toca para activar';
+  }
+}
+
+// Si el sonido quedó activado de antes, cualquier primer toque en la página
+// desbloquea el audio sin que tenga que tocar el botón de nuevo.
+function unlockOnGesture() {
+  if (soundOn) { ensureAudio(); }
+  document.removeEventListener('pointerdown', unlockOnGesture);
+}
+document.addEventListener('pointerdown', unlockOnGesture);
 
 // ---------- Formato de hora (Los Ángeles) ----------
 function fmtTimeLA(date) {
@@ -445,6 +517,16 @@ function refresh() {
     renderCurrent(start, windows);
     document.getElementById('updated').textContent = 'Última actualización: ' + fmtClockLA(new Date());
     updatePill();
+    // Sonido: si aparece una señal nueva (bloque distinto al último que sonó),
+    // pita 3 veces. En la primera carga no suena, para no pitar por una señal
+    // que ya estaba ahí cuando se abrió la página.
+    var v = verdictFor(windows);
+    var key = start.getTime();
+    if (v.kind === 'senal') {
+      if (firstRefreshDone && lastSignalKey !== key) { beep(3, 880); }
+      lastSignalKey = key;
+    }
+    firstRefreshDone = true;
   });
   fetchHistory().then(function (blocks) {
     if (blocks) { renderHistory(blocks); }
@@ -457,6 +539,20 @@ function tickClock() {
 }
 
 // ---------- Inicio ----------
+document.getElementById('soundBtn').addEventListener('click', function () {
+  if (!soundOn) {
+    soundOn = true;
+    ensureAudio();
+    try { localStorage.setItem('oro-sound', 'on'); } catch (e) {}
+    updateSoundBtn();
+    beep(2, 880); // pitido de prueba al activar
+  } else {
+    soundOn = false;
+    try { localStorage.setItem('oro-sound', 'off'); } catch (e) {}
+    updateSoundBtn();
+  }
+});
+updateSoundBtn();
 document.getElementById('refreshBtn').addEventListener('click', refresh);
 tickClock();
 setInterval(tickClock, 1000);
