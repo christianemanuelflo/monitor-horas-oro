@@ -121,7 +121,6 @@
 
 // ---------- Config ----------
 var API_BASE = 'https://api.elections.kalshi.com/trade-api/v2/markets';
-var DISTANCE_LIMIT = 10; // $10: si alguna de las 2 primeras cierra a >= $10 del strike, señal bloqueada
 var BRIDGES = [
   { name: 'corsproxy',  url: function (u) { return 'https://corsproxy.link/?url=' + encodeURIComponent(u); } },
   { name: 'allorigins', url: function (u) { return 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u); } },
@@ -325,16 +324,10 @@ function verdictFor(windows) {
     var d2 = w2.state === 'yes' ? 'alcista' : 'bajista';
     return { kind: 'sin-senal', big: 'SIN SEÑAL', plain: 'Las 2 primeras fueron distintas: la primera ' + d1 + ' y la segunda ' + d2 + '. No hay entrada en este bloque.' };
   }
-  // Las 2 primeras repiten: revisar distancia
+  // Las 2 primeras repiten: hay señal (el filtro de distancia se eliminó el 6 dic 2026)
   var dir = w1.state; // 'yes' = alcista, 'no' = bajista
   var dirWord = dir === 'yes' ? 'alcistas' : 'bajistas';
   var contraWord = dir === 'yes' ? 'bajista' : 'alcista';
-  var d1s = w1.dist !== null ? w1.dist.toFixed(2) : '—';
-  var d2s = w2.dist !== null ? w2.dist.toFixed(2) : '—';
-  if ((w1.dist !== null && w1.dist >= DISTANCE_LIMIT) || (w2.dist !== null && w2.dist >= DISTANCE_LIMIT)) {
-    return { kind: 'bloqueada', big: 'BLOQUEADA POR DISTANCIA',
-      plain: 'Las 2 primeras cerraron ' + dirWord + ', pero una cerró lejos del strike ($' + d1s + ' y $' + d2s + '). Con ≥ $10 no se entra.' };
-  }
   var v = { kind: 'senal', big: 'SEÑAL: EN CONTRA ' + contraWord.toUpperCase(),
     plain: 'Las 2 primeras cerraron ' + dirWord + '. La señal es en contra ' + contraWord + ' en la ventana que cierra a las ' + t3 + '. Si no se da, martingala en la de las ' + t4 + '.' };
   // Resultado parcial si la 3ª (o la 4ª) ya cerró
@@ -408,9 +401,6 @@ function blockOutcome(b) {
   var w1 = w[0], w2 = w[1];
   if (!w1 || !w1.result || !w2 || !w2.result) { return { text: 'Sin datos', cls: '' }; }
   if (w1.result !== w2.result) { return { text: 'Sin señal', cls: '' }; }
-  if ((w1.dist !== null && w1.dist >= DISTANCE_LIMIT) || (w2.dist !== null && w2.dist >= DISTANCE_LIMIT)) {
-    return { text: 'Bloqueada por distancia', cls: 'blocked' };
-  }
   var dir = w1.result;
   var w3 = w[2], w4 = w[3];
   if (w3 && w3.result) {
@@ -425,7 +415,7 @@ function blockOutcome(b) {
 }
 
 function computeStats(blocks) {
-  var s = { alertas: 0, primera: 0, martingala: 0, perdidas: 0, bloqueadas: 0, sinMercado: 0 };
+  var s = { alertas: 0, primera: 0, martingala: 0, perdidas: 0, sinMercado: 0 };
   var now = Date.now();
   blocks.forEach(function (b) {
     var w = b.windows;
@@ -438,10 +428,6 @@ function computeStats(blocks) {
     }
     if (!w1.result || !w2.result) { return; }
     if (w1.result !== w2.result) { return; }
-    if ((w1.dist !== null && w1.dist >= DISTANCE_LIMIT) || (w2.dist !== null && w2.dist >= DISTANCE_LIMIT)) {
-      s.bloqueadas++;
-      return;
-    }
     s.alertas++;
     var dir = w1.result;
     var w3 = w[2], w4 = w[3];
@@ -465,7 +451,6 @@ function renderHistory(blocks) {
     statHtml(stats.primera, 'Ganadas 1ª') +
     statHtml(stats.martingala, 'Ganadas martingala') +
     statHtml(stats.perdidas, 'Perdidas') +
-    statHtml(stats.bloqueadas, 'Bloqueadas dist.') +
     statHtml(stats.sinMercado, 'Sin mercado');
   document.getElementById('stats').innerHTML = statsHtml;
 
